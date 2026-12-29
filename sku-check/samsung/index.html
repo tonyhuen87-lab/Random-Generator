@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0f14">
+<meta name="robots" content="noindex,nofollow">
+<meta name="app-version" content="v24">
+<title>SYNNEX 庫存查詢 · Stock Check</title>
+<style>
+  :root{--bg:#0b0f14;--card:#141b23;--line:#26313d;--fg:#e8eef5;--dim:#8fa1b3;--accent:#4ea1ff;--ok:#35d07f;--bad:#ff5d5d;--warn:#ffb020}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--fg);min-height:100vh;
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans CJK TC",system-ui,sans-serif;
+    padding:18px 14px calc(28px + env(safe-area-inset-bottom));}
+  .wrap{max-width:620px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:12px;margin:0 0 14px}
+  input{width:100%;padding:16px;font-size:17px;border-radius:14px;border:1px solid var(--line);
+    background:var(--card);color:var(--fg);outline:none}
+  input:focus{border-color:var(--accent)}
+  select{width:100%;padding:14px;font-size:16px;border-radius:14px;border:1px solid var(--line);
+    background:var(--card);color:var(--fg);outline:none;margin-top:10px}
+  select:focus{border-color:var(--accent)}
+  .meta{color:var(--dim);font-size:12px;margin:10px 0 14px}
+  .result{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+  .pn{font-weight:700;font-size:16px;word-break:break-all}
+  .ds{color:var(--dim);font-size:11.5px;margin-top:3px;line-height:1.4}
+  .qty{font-size:15px;margin-top:8px;font-weight:700}
+  .avail{font-size:13.5px;margin-top:10px;color:var(--fg)}
+  .nums{color:var(--dim);font-size:12.5px;margin-top:6px;line-height:1.5}
+  .nums b{color:var(--fg)}
+  .instock{color:var(--ok)}
+  .warn{color:var(--warn)}
+  .nostock{color:var(--bad)}
+  .empty{color:var(--dim);text-align:center;padding:26px 10px}
+  .disclaimer{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);
+    border-radius:10px;padding:12px;margin:14px 0 0;font-size:12.5px;color:var(--dim);line-height:1.65}
+  .disclaimer b{color:var(--fg)}
+  .hint{color:var(--dim);font-size:12px;border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+  .ver{color:#3d4b57;font-size:11px;text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SYNNEX 庫存查詢 · Stock Check</h1>
+  <p class="sub">輸入料號或關鍵字 → 查有冇貨 &nbsp;|&nbsp; Enter a part number or keyword → availability</p>
+
+  <input id="q" type="search" inputmode="search" autocomplete="off"
+         placeholder="例 Example：PRIME H610M-E D4 / PA278QV / VY249HG2" autofocus>
+  <select id="cat" aria-label="Category">
+    <option value="">全部分類 All categories</option>
+  </select>
+  <div class="meta" id="meta"></div>
+  <div id="out"><div class="empty">輸入料號或關鍵字開始查詢<br>Type a part number or keyword to search</div></div>
+
+  <div class="disclaimer">
+    <b>免責聲明 Disclaimer</b><br>
+    庫存數量僅供參考。請儘快下單以確認實際可供貨量。<br>
+    <i>Stock level is for reference only. Please place order promptly to confirm stock availability.</i><br><br>
+    任何由 PM／銷售預留（prehold）或 hold 起嘅庫存，唔會反映在此查詢工具内。<br>
+    <i>Any prehold or hold stock by PM / sales is not reflected in this stock checker.</i>
+  </div>
+
+  <div class="hint">
+    <b>答覆分級 / Availability</b><br>
+    🟢 <b>有貨 In stock</b>：≥ 10<br>
+    🟠 <b>有限庫存 Limited stock</b>：3 – 9<br>
+    🟠 <b>有少量庫存，請與銷售團隊確認 Limited in stock, but check with sales team</b>：1 – 2<br>
+    🔴 <b>無貨 No stock</b>：0<br><br>
+    <b>資料更新 / Data refresh</b>：每天約下午 6 時更新一次<br>
+    Once per day, around 6pm.
+  </div>
+  <div class="ver" id="ver"></div>
+</div>
+
+<script>
+const VERSION = 'v24';
+const UPDATED = "2026-12-29 19:37";
+const SOURCE  = "Real-time Inventory Report stock_filtered_20261229.xlsx \u00b7 PM H01251 only \u00b7 Samsung";
+const ROWS    = [["A17-BLACK",67,"SM-A1760ZKBTGY/A17-BLACK // 6GB + 128GB",1587,1520,60,"Other"],["CB-NP740VJG-KA1HK",1,"14\" FHD Non-T/U5-325/16GB/512GB/Win Home/Gray",1,0,0,"Other"],["CB-NP750XHD-KD1HK",0,"Galaxy Book5 - 15.6\"/U5/16GB/512GB/Gray",0,0,0,"Other"],["CB-NP750XQB-KA1HK",0,"Galaxy Book 4 Edge //15.6\" / X1 / 16GB / 512G // SAPPHIRE BLUE",0,0,0,"Other"],["CB-NP760VJG-KG1HK",0,"16\" FHD Non-T/U7-355/16GB/512GB/Win Home/Gray",0,0,0,"Other"],["CB-NP940XJG-KG1HK",50,"14\" 3K Touch/U7-356H/32GB/1TB/Win Home/Gray",50,0,0,"Other"],["CB-NP940XJG-KG3HK",33,"14\" 3K Touch/U7-356H/16GB/512GB/Win Home/Gray",33,0,0,"Other"],["CB-NP940XJG-KS1HK",9,"Galaxy Book 6 Pro // 14\" 3K Touch/U7-356H/32GB/1TB/Win Home/Silver",9,0,0,"Other"],["CB-NP960UJH-XG3HK",3,"16\" 3K Touch/U7-356H/32GB/1TB/RTX 5060/Win Home/Gray",3,0,0,"Other"],["CB-NP960XJG-KG1HK",29,"16\" 3K Touch/U7-356H/32GB/1TB/Win Home/Gray",29,0,0,"Other"],["CT-SM-X133NZAATGY",10,"GALAXY Tab A11/Wifi/8.7\"/MT8781 Octa Core Processor Octa Core Processor/64GB/Memory:4GB/5100mAh/Gray/Commercial",17,7,0,"Other"],["CT-SM-X230NZAATGY",50,"GALAXY TAB A11+, WIFI, 6GB RAM, 128GB STORAGE, ANDRIOD, GRAY",200,0,0,"Other"],["GIFT-LD-PACK3",1,"GIFT LS27A700NWCXXK",1,0,3,"LCD"],["GIFT-LD-PACK4",5,"GIFT LGTG502-C",5,0,13,"LCD"],["GIFT-LD-Z-ITSD07-C",0,"ITFIT Monitor Arm Mount",0,0,0,"LCD"],["GIFT-LGTG733MON/E",3,"MONITOR GIFT G733 LIGHTSPEED GAMING HEADPHONE",3,0,0,"LCD"],["GIFT-Z-LGTK380KEYBOARDR/E",12,"GIFT LOGITECH K380 BLUETOOTH KEYBOARD ROSE",12,0,0,"LCD"],["LS22D300GACXXK",229,"21.5\" 100Hz LED-IPS, 1920 x 1080, VGA, HDMI v1.4",399,155,1,"LCD"],["LS22D400GACXXK",0,"21.5\" 100Hz LED-IPS, 1920 x 1080, HDMI v1.4 x2, DisplayPort v1.2 x1, USB 2.0 x2, HAS",176,176,1,"LCD"],["LS24D400GACXXK",488,"23.8\" 100Hz LED-IPS, 1920 x 1080, HDMI v1.4 x2, DisplayPort v1.2 x1, USB 2.0 x2, HAS",508,20,0,"LCD"],["LS27CG552ECXXK",0,"27\" 165Hz VA 1000R HDR10, 2560x1440, DisplayPort v1.2 x1, HDMI v2.0 x1, Headphone",0,0,1,"LCD"],["LS27D400GACXXK",118,"27\" 100Hz LED-IPS, 1920 x 1080, HDMI v1.4 x2, DisplayPort v1.2 x1, USB 2.0 x2, HAS",128,10,1,"LCD"],["LS27D606UACXXK",19,"27\" 2560x1440 IPS, HDR10, HDMI v2.0 x1, DisplayPort v1.4 x1, USB3.0 x3, USB-C (PD 90W), RJ45, Headphone Out",32,0,0,"LCD"],["LS27D804UACXXK",30,"27\" IPS 3840 x 2160 60Hz, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1, USB-C (PD 90W)",30,0,0,"LCD"],["LS27DG602SCXXK",0,"27\" OLED 2560 x 1440 360Hz, HDR10, HDMI v2.1 x2, DisplayPort v1.4 x2, USB3.0 x2",0,0,0,"LCD"],["LS27FG502ECXXK",103,"27\" IPS 2560 x 1440 180Hz, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1",103,0,0,"LCD"],["LS27FG502SCXXK",11,"27\" OLED 2560 x 1440 DP 180Hz HDMI 144Hz, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1, Headphone Out",11,0,5,"LCD"],["LS27FG816SCXXK",2,"27\" 240Hz OLED HDR10+, 3840x2160, DisplayPort v1.4 x1, HDMI v2.1 x2, USB3.2 Gen1 x3, HAS",2,0,0,"LCD"],["LS27FM500ECXXK",0,"27\" HDR10 IPS 1920x1080, HDMI 1.4 x2, USB2.0 x2, WI-FI 5, BT5.2, Speaker, Tizen OS",16,16,0,"LCD"],["LS27H704EACXXK",66,"27\" 3840 x 2160 IPS, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1, Audio Out",66,0,0,"LCD"],["LS27H802EFAXXK",3,"27\" IPS, 5120 x 2880, HDMI v2.1 x1, DP v1.4 x1, USB-C (90W), USB3.2 Gen1 x3, Headphone, RJ45, HAS STAND",3,0,0,"LCD"],["LS27H802UACXXK",60,"27\" IPS 4K 3840 x 2160 60Hz, HDR10+, HDMI v2.0 x1, DisplayPort v1.2 x1, USB-C (PD 90W), USB 3.2Gen1 x3, RJ45 x1, Headphone",60,0,0,"LCD"],["LS27HG802SCXXK",30,"27\" OLED 4K 3840 x 2160, HDR10+, HDMI v2.1 x2, DisplayPort v2.1 x1, USB-C (PD 98W), USB 3.2Gen1 x2, Headphone",30,0,0,"LCD"],["LS27HG806EFXXK",27,"27\" IPS 5K 5120 x 2880 5K 180Hz / 2K 360Hz, HDR10+, HDMI v2.1 x2, DisplayPort v2.1 x1, USB 3.2Gen1 x2, Headphone",27,0,0,"LCD"],["LS32D606UACXXK",2,"32\" 2560x1440 IPS, HDR10, HDMI v2.0 x1, DisplayPort v1.4 x1, USB3.0 x3, USB-C (PD 90W), RJ45, Headphone Out",2,0,0,"LCD"],["LS32D804UACXXK",12,"32\" VA 3840 x 2160 60Hz, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1, USB-C (PD 90W), USB 3.0 x3",19,7,0,"LCD"],["LS32DG802SCXXK",2,"32\" OLED 3840 x 2160 240Hz, HDR10, HDMI v2.1 x2, DisplayPort v1.4 x1, Wireless Display, USB 3.0 x2",5,3,0,"LCD"],["LS32FG502ECXXK",0,"31.5\" IPS 2560 x 1440 180Hz, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1",1,1,0,"LCD"],["LS32FM702UCXXK",20,"32\" HDR10 VA 3840x2160, HDMI 2.0 x2, USB2.0 x3, USB Type-C (65W PD), Speaker, Black",20,0,11,"LCD"],["LS32FM803UCXXK",7,"32\" 60Hz VA, 3840 x 2160, HDMI v2.0 x1, Wireless Display, USB-C (65W), HAS STAND",7,0,1,"LCD"],["LS32FM902SCXXK",6,"32\" 165Hz VA, 3840 x 2160, HDMI v2.1 x1, DPv14 x1, Wireless Display, USB-C (90W), HAS STAND",6,0,1,"LCD"],["LS32H704EACXXK",22,"32\" 3840 x 2160 VA, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1, Audio Out",22,0,0,"LCD"],["LS32HG802SCXXK",23,"32\" OLED 4K 3840 x 2160 240Hz, HDR10+, HDMI v2.1 x2, DisplayPort v2.1 x1, USB-C (PD 98W), USB 3.2Gen1 x2, Headphone",23,0,0,"LCD"],["LS32HG806ESXXK",16,"32\" IPS 6K 6144 x 3456 6K165Hz / 3K330Hz, HDR10+, HDMI v2.1 x2, DisplayPort v2.1 x1, USB 3.2Gen1 x2, Headphone",16,0,0,"LCD"],["LS34C652UACXXK",24,"34\" 100Hz 21:9 Curve VA 3440x1440, HDMI 2.0 x1, Display Port 1.2 x1, USB3.0 x3, USB-C (PD 90W), Speaker, RJ45",44,20,24,"LCD"],["LS34DG852SCXXK",0,"34\" Curved 1800R 21:9 OLED 3440 x 1440 175Hz, HDR10, HDMI v2.1 x2, DisplayPort v1.4 x1, Wireless Display, USB 3.0 x2, WiFi5, BT5.2",0,0,0,"LCD"],["LS37D802UACXXK",6,"37\" 3840 x 2160 VA, HDR10, HDMI v2.0 x1, DisplayPort v1.2 x1, USB-C (PD 90W), USB 3.0 x3, Audio Out, RJ45",6,0,0,"LCD"],["LS49C950UACXXK",3,"49\" 1000R CURVE VA 32:9 5120 x 1440 120Hz HDMI v2.0 x2, Display Port v1.4 x1, USB-C (PD 90W), RJ45, Speaker",3,0,1,"LCD"],["LS49DG952SCXXK",3,"49\" 1800R CURVE OLED 32:9 5120 x 1440 240Hz HDMI v2.1 x1, Micro-HDMI v2.1 x1,  Display Port v1.4 x1, WiFi5, BT5.2, Wireless Display",4,1,0,"LCD"],["LS55CG970NCXXK",2,"55\" 165Hz 16:9 VA Curve 1000R 3840x2160, HDMI 2.1 x2, HDMI 2.0 x1, DP1.4 x1, WiFi5,, BT5.2, Wireless Display, USB x2, LAN x1",2,0,0,"LCD"],["Z-ITSD07-C",0,"ITFIT Monitor Arm Mount",0,0,0,"LCD"]];   /* [name, qtyAvailable] */
+const ALIAS   = {"A17-BLACK":0,"SM-A1760ZKBTGY":0,"CB-NP740VJG-KA1HK":1,"NP740VJG-KA1HK":1,"CB-NP750XHD-KD1HK":2,"NP750XHD-KD1HK":2,"CB-NP750XQB-KA1HK":3,"NP750XQB-KA1HK":3,"CB-NP760VJG-KG1HK":4,"NP760VJG-KG1HK":4,"CB-NP940XJG-KG1HK":5,"NP940XJG-KG1HK":5,"CB-NP940XJG-KG3HK":6,"NP940XJG-KG3HK":6,"CB-NP940XJG-KS1HK":7,"NP940XJG-KS1HK":7,"CB-NP960UJH-XG3HK":8,"NP960UJH-XG3HK":8,"CB-NP960XJG-KG1HK":9,"NP960XJG-KG1HK":9,"CT-SM-X133NZAATGY":10,"SM-X133NZAATGY":10,"CT-SM-X230NZAATGY":11,"SM-X230NZAATGY":11,"GIFT-LD-PACK3":12,"Z-LS27A700NWCXXK":12,"GIFT-LD-PACK4":13,"Z-LGTG502-C":13,"GIFT-LD-Z-ITSD07-C":14,"Z-ITSD07-C":14,"GIFT-LGTG733MON/E":15,"Z-LGTG733MON":15,"GIFT-Z-LGTK380KEYBOARDR/E":16,"Z-LGTK380KEYBOARDR":16,"LS22D300GACXXK":17,"LS22D400GACXXK":18,"LS24D400GACXXK":19,"LS27CG552ECXXK":20,"LS27D400GACXXK":21,"LS27D606UACXXK":22,"LS27D804UACXXK":23,"LS27DG602SCXXK":24,"LS27FG502ECXXK":25,"LS27FG502SCXXK":26,"LS27FG816SCXXK":27,"LS27FM500ECXXK":28,"LS27H704EACXXK":29,"LS27H802EFAXXK":30,"LS27H802UACXXK":31,"LS27HG802SCXXK":32,"LS27HG806EFXXK":33,"LS32D606UACXXK":34,"LS32D804UACXXK":35,"LS32DG802SCXXK":36,"LS32FG502ECXXK":37,"LS32FM702UCXXK":38,"LS32FM803UCXXK":39,"LS32FM902SCXXK":40,"LS32H704EACXXK":41,"LS32HG802SCXXK":42,"LS32HG806ESXXK":43,"LS34C652UACXXK":44,"LS34DG852SCXXK":45,"LS37D802UACXXK":46,"LS49C950UACXXK":47,"LS49DG952SCXXK":48,"LS55CG970NCXXK":49};  /* normalised alias -> row index */
+
+const q = document.getElementById('q');
+const out = document.getElementById('out');
+const meta = document.getElementById('meta');
+const catSel = document.getElementById('cat');
+document.getElementById('ver').textContent = VERSION;
+meta.textContent = `資料最後更新 Last updated：${UPDATED} · ${ROWS.length} 個料號 SKUs`;
+
+function norm(s){ return String(s).toUpperCase().replace(/[\s\/]+/g,' ').trim(); }
+
+/* Availability bands (per Tony):
+   >= 10  -> In stock
+   3 .. 9 -> Limited stock
+   1 .. 2 -> Limited in stock, but check with sales team
+   0      -> No stock                                            */
+function status(n){
+  if (n <= 0) return {cls:'nostock', zh:'無貨', en:'No stock'};
+  if (n <= 2) return {cls:'warn',    zh:'有少量庫存，請與銷售團隊確認', en:'Limited in stock, but check with sales team'};
+  if (n < 10) return {cls:'warn',    zh:'有限庫存', en:'Limited stock'};
+  return {cls:'instock', zh:'有貨', en:'In stock'};
+}
+
+/* precomputed alias index: normalised key -> row index */
+const KEYS = Object.keys(ALIAS);
+const IDX  = ROWS.map(([n]) => norm(n));
+
+function search(raw){
+  const needle = norm(raw);
+  if (!needle) return [];
+  const found = new Map();
+  /* exact / alias hits first */
+  if (ALIAS[needle] !== undefined) found.set(ALIAS[needle], true);
+  const cneedle = needle.replace(/ /g,'');
+  KEYS.forEach(k => {
+    if (k.replace(/ /g,'').includes(cneedle)) found.set(ALIAS[k], true);
+  });
+  /* then substring on the display name */
+  IDX.forEach((n, i) => { if (n.includes(needle)) found.set(i, true); });
+  return [...found.keys()].map(i => ROWS[i]);   /* [name, qty, desc] */
+}
+
+function render(){
+  const raw = q.value.trim();
+  const cat = catSel.value;
+  let hits;
+  if (raw){
+    hits = search(raw);
+    if (cat) hits = hits.filter(r => (r[6] || '') === cat);
+  } else if (cat){
+    hits = ROWS.filter(r => (r[6] || '') === cat);
+  } else {
+    out.innerHTML = '<div class="empty">輸入料號或關鍵字，或選擇分類<br>Type a part number or select a category</div>';
+    return;
+  }
+  if (!hits.length){
+    out.innerHTML = '<div class="empty">查不到這個料號／關鍵字<br>No matching part number found<br><span style="font-size:12px">試下用短啲嘅關鍵字，例如 H610M、RTX5060、PA278</span></div>';
+    return;
+  }
+  out.innerHTML = hits.map(([pn, n, ds, stock, alloc, onorder]) => {
+    const s = status(n);
+    const d = (ds || '').trim();
+    const st = (stock ?? 0), al = (alloc ?? 0), oo = (onorder ?? 0);
+    return `<div class="result">
+      <div class="pn">${pn}</div>
+      ${d ? `<div class="ds">${d}</div>` : ''}
+      <div class="qty ${s.cls}">${s.zh} · ${s.en}</div>
+      <div class="avail">可用貨量 — Available Stock <b>${n}</b></div>
+      <div class="nums">現貨 Stock <b>${st}</b> · 已預留 Allocated <b>${al}</b> · 在途 On order <b>${oo}</b></div>
+    </div>`;
+  }).join('');
+}
+
+Array.from(new Set(ROWS.map(r => r[6]).filter(Boolean))).forEach(c => {
+  const o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o);
+});
+
+q.addEventListener('input', render);
+catSel.addEventListener('change', render);
+render();
+</script>
+</body>
+</html>

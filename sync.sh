@@ -10,6 +10,8 @@ mkdir -p random-list team-maker random-picker sku-check
 cp ../random-list/index.html random-list/
 cp ../random-picker/index.html random-picker/
 cp ../sku-check/index.html sku-check/
+mkdir -p sku-check/samsung
+cp ../sku-check/samsung/index.html sku-check/samsung/
 cp ../team-maker/index.html ../team-maker/solver.js ../team-maker/test-solver.js team-maker/
 
 python3 - <<'PY'
